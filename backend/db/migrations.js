@@ -260,6 +260,23 @@ const MIGRATIONS = [
       ALTER TABLE stock_moves ADD COLUMN taken_by TEXT;    -- associé qui a pris un produit pour lui
     `,
   },
+  {
+    id: 6,
+    name: 'connecteurs_mcp',
+    sql: `
+      -- Liens personnels du connecteur Claude (MCP) : le jeton n'est gardé que haché
+      CREATE TABLE mcp_tokens (
+        id            INTEGER PRIMARY KEY,
+        person        TEXT NOT NULL,
+        token_hash    TEXT NOT NULL UNIQUE,
+        label         TEXT,
+        created_by    TEXT,
+        created_at    TEXT NOT NULL,
+        last_used_at  TEXT,
+        revoked_at    TEXT
+      );
+    `,
+  },
 ];
 
 export function migrate(db) {

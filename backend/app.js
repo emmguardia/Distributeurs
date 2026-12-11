@@ -15,6 +15,8 @@ import { dashboardRouter } from './routes/dashboard.js';
 import { eventsRouter } from './routes/events.js';
 import { documentsRouter } from './routes/documents.js';
 import { comptaRouter } from './routes/compta.js';
+import { mcpTokensRouter } from './routes/mcpTokens.js';
+import { mcpRouter } from './mcp/server.js';
 import { seed } from './services/seed.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -38,9 +40,13 @@ export function createApp(db) {
   app.use('/api/machine-events', auth, eventsRouter(db));
   app.use('/api/documents', auth, documentsRouter(db));
   app.use('/api/compta', auth, comptaRouter(db));
+  app.use('/api/mcp-tokens', auth, mcpTokensRouter(db));
   app.use('/api', auth, dashboardRouter(db));
 
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Route introuvable' }));
+
+  /* Connecteur Claude (MCP) : lien personnel /mcp/<jeton>, voir Réglages */
+  app.use('/mcp', mcpRouter(db));
 
   /* Version construite du front (npm run build), servie par le backend. */
   const dist = resolve(here, '../dist');

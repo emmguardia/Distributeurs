@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useApi } from '../lib/useApi.js';
 import { api } from '../lib/api.js';
-import { useApp } from '../lib/app.jsx';
-import { ErrorNote, Field, Loading, NumberInput, PageHeader, Panel, toast } from '../components/ui.jsx';
+import { useApp, useMe } from '../lib/app.jsx';
+import { ConfirmButton, ErrorNote, Field, Loading, NumberInput, PageHeader, Panel, toast } from '../components/ui.jsx';
+import { dateFr } from '../lib/format.js';
 import { IconTrash } from '../components/icons.jsx';
 
 export default function Reglages() {
@@ -88,6 +89,8 @@ export default function Reglages() {
 
         <Notifications s={s} setS={setS} save={save} />
 
+        <Connector members={members} />
+
         <Panel title="Paiements par carte">
           <div className="space-y-3 text-sm">
             {[['SumUp', 'Lecteur SumUp Solo ou Air : remontée des ventes et des versements, comme sur Quisine.'],
@@ -136,6 +139,85 @@ function Notifications({ s, setS, save }) {
           }}>Envoyer un test</button>
         </div>
         {!configured && <p className="text-xs text-ink-4">Il faut l'adresse du webhook d'un salon Discord (Paramètres du salon → Intégrations → Webhooks). Elle sera rangée dans le cluster, jamais dans l'app. En attendant, tout reste visible dans « À faire » sur le tableau de bord.</p>}
+      </div>
+    </Panel>
+  );
+}
+
+/* ── Connecteur Claude (MCP) : un lien personnel par associé ── */
+function Connector({ members }) {
+  const links = useApi('/mcp-tokens');
+  const me = useMe();
+  const [person, setPerson] = useState(me || members[0] || '');
+  const [label, setLabel] = useState('');
+  const [fresh, setFresh] = useState(null);
+  useEffect(() => { if (me) setPerson(me); }, [me]);
+
+  const create = async () => {
+    try {
+      const r = await api.post('/mcp-tokens', { person, label: label || null });
+      setFresh(r.url);
+      setLabel('');
+      links.reload();
+    } catch (e) { toast(e.message, 'bad'); }
+  };
+  const copy = async (text) => {
+    try { await navigator.clipboard.writeText(text); toast('Copié'); } catch { toast('Copie impossible, sélectionne le texte', 'bad'); }
+  };
+
+  return (
+    <Panel title="Connecteur Claude" className="lg:col-span-2">
+      <div className="space-y-4 text-sm">
+        <p className="text-ink-3">
+          Chacun a son lien personnel : Claude peut alors lire les chiffres, le stock, les machines et la compta,
+          proposer une commande Promocash, et signaler un souci (noté au nom de la personne du lien).
+          Le lien donne accès à tout le site : ne le partage pas, et révoque-le s'il a fuité.
+        </p>
+
+        {fresh ? (
+          <div className="space-y-3 rounded-2xl border border-brand-100 bg-brand-50 p-4">
+            <div className="font-semibold text-brand-700">Lien créé. Il ne sera plus affiché ensuite : copie-le maintenant.</div>
+            <div className="flex flex-wrap gap-2">
+              <code className="min-w-0 flex-1 break-all rounded-xl bg-white px-3 py-2 text-xs">{fresh}</code>
+              <button className="btn-primary" onClick={() => copy(fresh)}>Copier</button>
+            </div>
+            <div className="space-y-1 text-ink-2">
+              <div><b>Claude (site ou appli)</b> : Paramètres → Connecteurs → Ajouter un connecteur personnalisé → nom « Distributeurs », coller le lien.</div>
+              <div><b>Claude Code</b> :</div>
+              <div className="flex flex-wrap gap-2">
+                <code className="min-w-0 flex-1 break-all rounded-xl bg-white px-3 py-2 text-xs">{`claude mcp add --transport http distributeurs ${fresh}`}</code>
+                <button className="btn-ghost" onClick={() => copy(`claude mcp add --transport http distributeurs ${fresh}`)}>Copier</button>
+              </div>
+            </div>
+            <button className="text-xs text-ink-3 underline" onClick={() => setFresh(null)}>J'ai copié, masquer</button>
+          </div>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+            <Field label="Pour qui">
+              <select className="field" value={person} onChange={(e) => setPerson(e.target.value)}>
+                {members.map((m) => <option key={m} value={m}>{m}</option>)}
+              </select>
+            </Field>
+            <Field label="Nom du lien (facultatif)"><input className="field" maxLength={60} value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Ex. Claude sur le téléphone" /></Field>
+            <button className="btn-primary" disabled={!person} onClick={create}>Créer un lien</button>
+          </div>
+        )}
+
+        {links.data?.length > 0 && (
+          <ul className="divide-y divide-paper-2 rounded-2xl border border-paper-3">
+            {links.data.map((l) => (
+              <li key={l.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                <div>
+                  <div className="font-medium">{l.person}{l.label ? ` · ${l.label}` : ''}</div>
+                  <div className="text-xs text-ink-3">créé le {dateFr(l.created_at)}{l.created_by ? ` par ${l.created_by}` : ''} · {l.last_used_at ? `utilisé le ${dateFr(l.last_used_at)}` : 'jamais utilisé'}</div>
+                </div>
+                <ConfirmButton className="btn-ghost px-3 py-1.5 text-xs text-bad-700" question="Confirmer" onConfirm={async () => {
+                  try { await api.del(`/mcp-tokens/${l.id}`); toast('Lien révoqué'); links.reload(); } catch (e) { toast(e.message, 'bad'); }
+                }}>Révoquer</ConfirmButton>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </Panel>
   );

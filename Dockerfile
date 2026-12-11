@@ -33,6 +33,7 @@ COPY backend/lib ./backend/lib
 COPY backend/middleware ./backend/middleware
 COPY backend/routes ./backend/routes
 COPY backend/services ./backend/services
+COPY backend/mcp ./backend/mcp
 COPY backend/scripts ./backend/scripts
 COPY shared ./shared
 COPY --from=front /src/dist ./dist
