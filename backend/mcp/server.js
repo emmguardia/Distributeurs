@@ -3,7 +3,6 @@ import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import { personForToken } from '../routes/mcpTokens.js';
 import { oauthEnabled, personFromBearer, protectedResourceMetadata, resourceUrl } from './oauth.js';
 import { dashboardData } from '../services/dashboard.js';
 import { forecast, stockLevels } from '../services/stock.js';
@@ -16,8 +15,8 @@ import { simulate } from '../../shared/simulation.js';
 import { MACHINE_CATALOG, MACHINE_OPTIONS, catalogLabel } from '../../shared/machineCatalog.js';
 
 /*
- * Connecteur Claude (MCP) de l'app : chaque associé a son lien personnel /mcp/<jeton>
- * (Réglages → Connecteur Claude). Lecture de tout le site, plus « signaler un souci ».
+ * Connecteur Claude (MCP) de l'app : https://…/mcp, connexion par Authentik (chacun avec son compte).
+ * Lecture de tout le site, plus « signaler un souci ».
  * Montants rendus en euros.
  */
 
@@ -330,7 +329,7 @@ export function buildServer(db, person) {
   return server;
 }
 
-/** Route /mcp/<jeton> : un serveur MCP sans session, recréé à chaque requête. */
+/** Route /mcp : un serveur MCP sans session, recréé à chaque requête. */
 export function wellKnownRouter() {
   const router = Router();
   const meta = (_req, res) => (oauthEnabled() ? res.json(protectedResourceMetadata()) : res.status(404).json({ error: 'Non configuré' }));
@@ -343,7 +342,7 @@ export function mcpRouter(db) {
   const router = Router();
   router.use(rateLimit({
     windowMs: 60_000, max: 120, standardHeaders: true, legacyHeaders: false,
-    keyGenerator: (req) => req.headers['cf-connecting-ip'] || req.path.split('/')[1]?.slice(0, 12) || req.socket.remoteAddress || 'inconnu',
+    keyGenerator: (req) => req.headers['cf-connecting-ip'] || req.socket.remoteAddress || 'inconnu',
     validate: { xForwardedForHeader: false, trustProxy: false, ip: false },
     message: { error: 'Trop de requêtes' },
   }));
@@ -367,7 +366,7 @@ export function mcpRouter(db) {
     return res.status(status).json({ error: error || 'Connexion requise' });
   };
   router.post('/', async (req, res) => {
-    if (!oauthEnabled()) return res.status(404).json({ error: 'Connexion Authentik non configurée : utilise un lien personnel' });
+    if (!oauthEnabled()) return res.status(404).json({ error: 'Connexion Authentik non configurée' });
     const auth = req.headers.authorization || '';
     if (!auth.startsWith('Bearer ')) return challenge(res, 401);
     let person;
@@ -381,14 +380,5 @@ export function mcpRouter(db) {
   });
   router.all('/', (_req, res) => res.status(405).set('Allow', 'POST').json({ error: 'Méthode non autorisée' }));
 
-  /* /mcp/<jeton> : lien personnel (secours, ou clients sans connexion OAuth) */
-  router.post('/:token', async (req, res) => {
-    const person = personForToken(db, req.params.token);
-    if (!person) return res.status(404).json({ error: 'Lien inconnu ou révoqué' });
-    return serve(req, res, person);
-  });
-
-  // Sans session : ni flux GET ni fermeture de session
-  router.all('/:token', (_req, res) => res.status(405).set('Allow', 'POST').json({ error: 'Méthode non autorisée' }));
   return router;
 }

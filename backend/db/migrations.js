@@ -277,6 +277,11 @@ const MIGRATIONS = [
       );
     `,
   },
+  {
+    id: 7,
+    name: 'suppression_liens_personnels',
+    sql: 'DROP TABLE IF EXISTS mcp_tokens;',   // connecteur Claude : seulement la connexion Authentik
+  },
 ];
 
 export function migrate(db) {

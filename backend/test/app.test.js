@@ -255,35 +255,6 @@ test('prendre pour soi : seulement dans la réserve, compté par personne', asyn
   assert.ok(!partners.settle.some((s) => s.amount_cents === 170)); // aucune dette créée
 });
 
-test('connecteur MCP : lien personnel, outils, révocation', async () => {
-  const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
-  const { StreamableHTTPClientTransport } = await import('@modelcontextprotocol/sdk/client/streamableHttp.js');
-  const bad = await api('POST', '/api/mcp-tokens', { person: 'Inconnu' });
-  assert.equal(bad.status, 400);
-  const created = await api('POST', '/api/mcp-tokens', { person: 'Alexandre', label: 'Claude d\'Alexandre' });
-  assert.equal(created.status, 201);
-  const url = new URL(new URL(created.body.url).pathname, base);
-
-  const client = new Client({ name: 'test', version: '1.0.0' });
-  await client.connect(new StreamableHTTPClientTransport(url));
-  const names = (await client.listTools()).tools.map((t) => t.name);
-  for (const n of ['resume', 'a_faire', 'stock', 'commande_conseillee', 'machines', 'machine_detail', 'tarifs', 'compta', 'simulation', 'catalogue_machines', 'signaler_souci']) {
-    assert.ok(names.includes(n), `outil ${n}`);
-  }
-  const resume = await client.callTool({ name: 'resume', arguments: { periode: 'tout' } });
-  assert.match(resume.content[0].text, /chiffre d'affaires/);
-  const order = await client.callTool({ name: 'commande_conseillee', arguments: { mode: 'drive' } });
-  assert.match(order.content[0].text, /minimum/);
-  const souci = await client.callTool({ name: 'signaler_souci', arguments: { machine: 'Boissons hall', titre: 'Écran éteint' } });
-  assert.match(souci.content[0].text, /au nom de Alexandre/);
-  await client.close();
-
-  const list = (await api('GET', '/api/mcp-tokens')).body;
-  await api('DELETE', `/api/mcp-tokens/${list[0].id}`);
-  const after = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) });
-  assert.equal(after.status, 404);
-});
-
 test('connecteur MCP : connexion Authentik (jeton JWT vérifié)', async () => {
   const { createServer } = await import('node:http');
   const { generateKeyPair, exportJWK, SignJWT } = await import('jose');
@@ -312,6 +283,8 @@ test('connecteur MCP : connexion Authentik (jeton JWT vérifié)', async () => {
     assert.deepEqual(meta.authorization_servers, [env.mcpOauth.issuer]);
     const anon = await post();
     assert.equal(anon.status, 401);
+    const oldLink = await fetch(`${base}/mcp/${'a'.repeat(43)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+    assert.equal(oldLink.status, 404); // plus de lien personnel
     assert.match(anon.headers.get('www-authenticate'), /resource_metadata=/);
     assert.equal((await post(await token({ preferred_username: 'a.gressel' }, 'autre-client'))).status, 401);
     assert.equal((await post(await token({ name: 'Jean Dupont', preferred_username: 'j.dupont' }))).status, 403);
@@ -319,6 +292,12 @@ test('connecteur MCP : connexion Authentik (jeton JWT vérifié)', async () => {
     const good = await token({ name: 'Alexandre Gressel', preferred_username: 'a.gressel', email: 'x@y.fr' });
     const client = new Client({ name: 'test', version: '1.0.0' });
     await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${good}` } } }));
+    const names = (await client.listTools()).tools.map((t) => t.name);
+    for (const n of ['resume', 'a_faire', 'stock', 'commande_conseillee', 'machines', 'machine_detail', 'tarifs', 'compta', 'simulation', 'catalogue_machines', 'signaler_souci']) {
+      assert.ok(names.includes(n), `outil ${n}`);
+    }
+    const order = await client.callTool({ name: 'commande_conseillee', arguments: { mode: 'drive' } });
+    assert.match(order.content[0].text, /minimum/);
     const souci = await client.callTool({ name: 'signaler_souci', arguments: { machine: 'Boissons hall', titre: 'Monnayeur plein' } });
     assert.match(souci.content[0].text, /au nom de Alexandre/);
     await client.close();
