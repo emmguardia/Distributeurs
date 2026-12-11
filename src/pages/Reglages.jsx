@@ -37,10 +37,18 @@ export default function Reglages() {
           <p className="mb-3 text-sm text-ink-3">Ces prénoms servent à noter qui a fait chaque remplissage, achat, réparation ou opération.</p>
           <ul className="mb-3 space-y-2">
             {members.map((m) => (
-              <li key={m} className="flex items-center justify-between rounded-xl bg-paper px-3 py-2">
+              <li key={m} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-paper px-3 py-2">
                 <span className="flex items-center gap-2 font-medium">
                   <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-500 text-xs font-bold text-white">{m.charAt(0)}</span>{m}
                 </span>
+                <input className="field field-sm min-w-[200px] flex-1" aria-label={`Comptes Authentik de ${m}`}
+                  placeholder="Comptes Authentik (ex. enzo, Admin)"
+                  defaultValue={(s.memberAccounts?.[m] || []).join(', ')}
+                  onBlur={(e) => {
+                    const list = e.target.value.split(',').map((x) => x.trim()).filter(Boolean);
+                    if (list.join(',') === (s.memberAccounts?.[m] || []).join(',')) return;
+                    save({ ...s, memberAccounts: { ...(s.memberAccounts || {}), [m]: list } });
+                  }} />
                 {members.length > 1 && (
                   <button className="btn-icon h-8 w-8" aria-label={`Retirer ${m}`} onClick={() => save({ ...s, members: members.filter((x) => x !== m) })}><IconTrash /></button>
                 )}
@@ -57,7 +65,7 @@ export default function Reglages() {
             <input className="field" maxLength={40} value={newMember} onChange={(e) => setNewMember(e.target.value)} placeholder="Prénom" />
             <button className="btn-ghost" disabled={!newMember.trim()}>Ajouter</button>
           </form>
-          <p className="mt-3 text-xs text-ink-4">Retirer un prénom n'efface pas l'historique. Pour donner l'accès à l'app, ajoute la personne au groupe « GRP Distributeurs » dans Authentik.</p>
+          <p className="mt-3 text-xs text-ink-4">À côté de chaque prénom : ses identifiants Authentik (séparés par des virgules), pour reconnaître qui est connecté dans l'app et dans Claude. Retirer un prénom n'efface pas l'historique. Pour donner l'accès à l'app, ajoute la personne au groupe « GRP Distributeurs » dans Authentik.</p>
         </Panel>
 
         <Panel title="Exploitation">

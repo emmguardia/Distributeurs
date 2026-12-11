@@ -10,6 +10,8 @@ export const DEFAULT_SETTINGS = {
   windowDays: 60,             // période observée pour calculer le rythme de ventes
   associates: 2,
   members: ['Enzo', 'Alexandre'],   // prénoms proposés pour « qui a fait »
+  // Identifiants Authentik (ou e-mails) de chaque associé, pour savoir qui est connecté
+  memberAccounts: { Enzo: ['enzo', 'Admin'], Alexandre: ['a.gressel'] },
   expiryWarnDays: 14,         // alerte quand un lot périme dans moins de N jours
   contractStart: null,        // contrat avec l'école (AAAA-MM-JJ)
   contractEnd: null,

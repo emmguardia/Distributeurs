@@ -14,6 +14,7 @@ const settingsBody = z.object({
   windowDays: z.coerce.number().int().min(7).max(730),
   associates: z.coerce.number().int().min(1).max(20),
   members: z.array(z.string().trim().min(1).max(40)).min(1).max(10),
+  memberAccounts: z.record(z.string().trim().min(1).max(40), z.array(z.string().trim().min(1).max(120)).max(10)),
   expiryWarnDays: z.coerce.number().int().min(1).max(120),
   contractStart: date.nullable(),
   contractEnd: date.nullable(),

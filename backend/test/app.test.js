@@ -288,6 +288,9 @@ test('connecteur MCP : connexion Authentik (jeton JWT vérifié)', async () => {
     assert.match(anon.headers.get('www-authenticate'), /resource_metadata=/);
     assert.equal((await post(await token({ preferred_username: 'a.gressel' }, 'autre-client'))).status, 401);
     assert.equal((await post(await token({ name: 'Jean Dupont', preferred_username: 'j.dupont' }))).status, 403);
+    // Compte « Admin » d'Authentik déclaré comme étant Enzo
+    const admin = await post(await token({ name: 'authentik Default Admin', preferred_username: 'Admin', email: 'admin@example.org' }));
+    assert.equal(admin.status, 200);
 
     const good = await token({ name: 'Alexandre Gressel', preferred_username: 'a.gressel', email: 'x@y.fr' });
     const client = new Client({ name: 'test', version: '1.0.0' });

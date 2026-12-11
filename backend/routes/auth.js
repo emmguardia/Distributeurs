@@ -54,10 +54,10 @@ export function isAllowed(claims, { allowedGroups, allowedEmails }) {
 }
 
 function openSession(db, res, user) {
-  db.prepare(`INSERT INTO users (id, email, name, groups, last_login) VALUES (?, ?, ?, ?, ?)
+  db.prepare(`INSERT INTO users (id, email, name, groups, last_login, username) VALUES (?, ?, ?, ?, ?, ?)
               ON CONFLICT(id) DO UPDATE SET email = excluded.email, name = excluded.name,
-              groups = excluded.groups, last_login = excluded.last_login`)
-    .run(user.id, user.email ?? null, user.name ?? null, JSON.stringify(user.groups ?? []), now());
+              groups = excluded.groups, last_login = excluded.last_login, username = excluded.username`)
+    .run(user.id, user.email ?? null, user.name ?? null, JSON.stringify(user.groups ?? []), now(), user.username ?? null);
   const token = randomBytes(32).toString('base64url');
   const maxAge = env.sessionDays * 86_400_000;
   db.prepare('INSERT INTO sessions (id, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
@@ -69,10 +69,10 @@ function openSession(db, res, user) {
 export function getSessionUser(db, req) {
   const token = readCookie(req, SESSION_COOKIE);
   if (!token) return null;
-  const row = db.prepare(`SELECT u.id, u.email, u.name, u.groups FROM sessions s JOIN users u ON u.id = s.user_id
+  const row = db.prepare(`SELECT u.id, u.email, u.name, u.groups, u.username FROM sessions s JOIN users u ON u.id = s.user_id
                           WHERE s.id = ? AND s.expires_at > ?`).get(hash(token), now());
   if (!row) return null;
-  return { id: row.id, email: row.email, name: row.name, groups: JSON.parse(row.groups) };
+  return { id: row.id, email: row.email, name: row.name, username: row.username, groups: JSON.parse(row.groups) };
 }
 
 export function authRouter(db) {
@@ -141,6 +141,7 @@ export function authRouter(db) {
       openSession(db, res, {
         id: `oidc:${claims.sub}`,
         email: claims.email,
+        username: claims.preferred_username || null,
         name: claims.name || claims.preferred_username || claims.email,
         groups: Array.isArray(claims.groups) ? claims.groups : [],
       });

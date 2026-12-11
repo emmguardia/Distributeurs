@@ -17,6 +17,10 @@ export const useApp = () => useContext(AppContext);
 export function useMe() {
   const { user, settings } = useApp();
   const members = settings?.members || [];
+  const accounts = settings?.memberAccounts || {};
+  const ids = [user?.username, user?.email].filter(Boolean).map((x) => x.toLowerCase());
+  const declared = members.find((m) => (accounts[m] || []).some((a) => ids.includes(String(a).toLowerCase())));
+  if (declared) return declared;
   const first = (user?.name || '').trim().split(/\s+/)[0]?.toLowerCase();
   return members.find((m) => m.toLowerCase() === first) || null;
 }

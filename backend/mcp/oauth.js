@@ -39,7 +39,10 @@ export function protectedResourceMetadata() {
 
 /** Associé correspondant au compte Authentik (prénom, identifiant ou début d'e-mail). */
 export function memberFor(db, claims) {
-  const members = getSettings(db).members;
+  const { members, memberAccounts = {} } = getSettings(db);
+  const ids = [claims.preferred_username, claims.email].filter(Boolean).map((x) => String(x).toLowerCase());
+  const declared = members.find((m) => (memberAccounts[m] || []).some((a) => ids.includes(String(a).toLowerCase())));
+  if (declared) return declared;
   const candidates = [
     claims.given_name, String(claims.name || '').split(/\s+/)[0], claims.preferred_username,
     String(claims.preferred_username || '').split(/[._-]/)[0], String(claims.email || '').split('@')[0].split(/[._-]/)[0],

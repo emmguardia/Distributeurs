@@ -282,6 +282,11 @@ const MIGRATIONS = [
     name: 'suppression_liens_personnels',
     sql: 'DROP TABLE IF EXISTS mcp_tokens;',   // connecteur Claude : seulement la connexion Authentik
   },
+  {
+    id: 8,
+    name: 'identifiant_utilisateur',
+    sql: 'ALTER TABLE users ADD COLUMN username TEXT;',
+  },
 ];
 
 export function migrate(db) {
