@@ -147,6 +147,7 @@ function Notifications({ s, setS, save }) {
 /* ── Connecteur Claude (MCP) : un lien personnel par associé ── */
 function Connector({ members }) {
   const links = useApi('/mcp-tokens');
+  const config = useApi('/mcp-tokens/config');
   const me = useMe();
   const [person, setPerson] = useState(me || members[0] || '');
   const [label, setLabel] = useState('');
@@ -173,6 +174,36 @@ function Connector({ members }) {
           proposer une commande Promocash, et signaler un souci (noté au nom de la personne du lien).
           Le lien donne accès à tout le site : ne le partage pas, et révoque-le s'il a fuité.
         </p>
+
+        {config.data?.oauth && (
+          <div className="space-y-3 rounded-2xl border border-paper-3 bg-paper p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="font-semibold">Avec connexion Authentik (conseillé)</div>
+              <span className="chip-ok">Recommandé</span>
+            </div>
+            <p className="text-ink-3">Claude ouvre la page de connexion Zenix : chacun se connecte avec son compte (enzo, a.gressel). Rien à garder secret, et retirer quelqu'un du groupe GRP Distributeurs lui coupe l'accès.</p>
+            <ol className="list-decimal space-y-1 pl-5 text-ink-2">
+              <li>Claude (site ou appli) : Paramètres → Connecteurs → <b>Ajouter un connecteur personnalisé</b>.</li>
+              <li>Nom : « Distributeurs ». URL :</li>
+            </ol>
+            <div className="flex flex-wrap gap-2">
+              <code className="min-w-0 flex-1 break-all rounded-xl bg-white px-3 py-2 text-xs">{config.data.url}</code>
+              <button className="btn-ghost" onClick={() => copy(config.data.url)}>Copier</button>
+            </div>
+            <ol start={3} className="list-decimal space-y-1 pl-5 text-ink-2">
+              <li>Ouvre <b>Paramètres avancés</b> et colle l'identifiant client OAuth ci-dessous. Laisse le secret vide.</li>
+            </ol>
+            <div className="flex flex-wrap gap-2">
+              <code className="min-w-0 flex-1 break-all rounded-xl bg-white px-3 py-2 text-xs">{config.data.clientId}</code>
+              <button className="btn-ghost" onClick={() => copy(config.data.clientId)}>Copier</button>
+            </div>
+            <ol start={4} className="list-decimal space-y-1 pl-5 text-ink-2">
+              <li>Ajouter, puis <b>Se connecter</b> : la page Authentik s'ouvre, connecte-toi.</li>
+            </ol>
+          </div>
+        )}
+
+        <div className="pt-1 font-semibold">{config.data?.oauth ? 'Ou avec un lien personnel (Claude Code, autres outils)' : 'Lien personnel'}</div>
 
         {fresh ? (
           <div className="space-y-3 rounded-2xl border border-brand-100 bg-brand-50 p-4">

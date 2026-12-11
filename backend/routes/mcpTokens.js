@@ -21,6 +21,15 @@ export function personForToken(db, token) {
 export function mcpTokensRouter(db) {
   const router = Router();
 
+  /* Comment brancher le connecteur (connexion Authentik si configurée) */
+  router.get('/config', (_req, res) => {
+    res.json({
+      url: new URL('/mcp', env.appUrl).href,
+      oauth: Boolean(env.mcpOauth.issuer && env.mcpOauth.clientId),
+      clientId: env.mcpOauth.clientId,
+    });
+  });
+
   router.get('/', (_req, res) => {
     res.json(db.prepare(`SELECT id, person, label, created_by, created_at, last_used_at FROM mcp_tokens
       WHERE revoked_at IS NULL ORDER BY created_at DESC`).all());

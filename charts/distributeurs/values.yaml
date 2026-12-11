@@ -25,3 +25,8 @@ storage:
 oidc:
   issuer: https://access.zenixweb.fr/application/o/distributeurs/
   allowedGroups: "GRP Distributeurs,GRP Admins"
+
+# Connecteur Claude : application Authentik « distributeurs-mcp » (client public avec PKCE, l'identifiant n'est pas un secret)
+mcpOauth:
+  issuer: https://access.zenixweb.fr/application/o/distributeurs-mcp/
+  clientId: "b4a922113f6610597072d202fd70a69a15cd77a3"

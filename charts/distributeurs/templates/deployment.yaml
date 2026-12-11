@@ -46,6 +46,8 @@ spec:
             - { name: AUTH_MODE, value: oidc }
             - { name: OIDC_ISSUER, value: {{ .Values.oidc.issuer | quote }} }
             - { name: OIDC_ALLOWED_GROUPS, value: {{ .Values.oidc.allowedGroups | quote }} }
+            - { name: MCP_OAUTH_ISSUER, value: {{ .Values.mcpOauth.issuer | quote }} }
+            - { name: MCP_OAUTH_CLIENT_ID, value: {{ .Values.mcpOauth.clientId | quote }} }
             - { name: OIDC_CLIENT_ID, valueFrom: { secretKeyRef: { name: distributeurs-secrets, key: OIDC_CLIENT_ID } } }
             - { name: OIDC_CLIENT_SECRET, valueFrom: { secretKeyRef: { name: distributeurs-secrets, key: OIDC_CLIENT_SECRET } } }
             - { name: DISCORD_WEBHOOK_URL, valueFrom: { secretKeyRef: { name: distributeurs-secrets, key: DISCORD_WEBHOOK_URL, optional: true } } }

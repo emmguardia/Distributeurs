@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { personForToken } from '../routes/mcpTokens.js';
+import { oauthEnabled, personFromBearer, protectedResourceMetadata, resourceUrl } from './oauth.js';
 import { dashboardData } from '../services/dashboard.js';
 import { forecast, stockLevels } from '../services/stock.js';
 import { getSettings } from '../services/settings.js';
@@ -330,18 +331,24 @@ export function buildServer(db, person) {
 }
 
 /** Route /mcp/<jeton> : un serveur MCP sans session, recréé à chaque requête. */
+export function wellKnownRouter() {
+  const router = Router();
+  const meta = (_req, res) => (oauthEnabled() ? res.json(protectedResourceMetadata()) : res.status(404).json({ error: 'Non configuré' }));
+  router.get('/oauth-protected-resource', meta);
+  router.get('/oauth-protected-resource/mcp', meta);
+  return router;
+}
+
 export function mcpRouter(db) {
   const router = Router();
   router.use(rateLimit({
     windowMs: 60_000, max: 120, standardHeaders: true, legacyHeaders: false,
-    keyGenerator: (req) => req.path.split('/')[1]?.slice(0, 12) || req.socket.remoteAddress || 'inconnu',
+    keyGenerator: (req) => req.headers['cf-connecting-ip'] || req.path.split('/')[1]?.slice(0, 12) || req.socket.remoteAddress || 'inconnu',
     validate: { xForwardedForHeader: false, trustProxy: false, ip: false },
     message: { error: 'Trop de requêtes' },
   }));
 
-  router.post('/:token', async (req, res) => {
-    const person = personForToken(db, req.params.token);
-    if (!person) return res.status(404).json({ error: 'Lien inconnu ou révoqué' });
+  const serve = async (req, res, person) => {
     const server = buildServer(db, person);
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
     res.on('close', () => { transport.close(); server.close(); });
@@ -352,6 +359,33 @@ export function mcpRouter(db) {
       console.error('[mcp]', err.message);
       if (!res.headersSent) res.status(500).json({ jsonrpc: '2.0', error: { code: -32603, message: 'Erreur interne' }, id: null });
     }
+  };
+
+  /* /mcp : connexion par Authentik (Claude ouvre la page de connexion Zenix) */
+  const challenge = (res, status, error) => {
+    res.set('WWW-Authenticate', `Bearer resource_metadata="${new URL('/.well-known/oauth-protected-resource/mcp', resourceUrl()).href}"${error ? `, error="${error}"` : ''}`);
+    return res.status(status).json({ error: error || 'Connexion requise' });
+  };
+  router.post('/', async (req, res) => {
+    if (!oauthEnabled()) return res.status(404).json({ error: 'Connexion Authentik non configurée : utilise un lien personnel' });
+    const auth = req.headers.authorization || '';
+    if (!auth.startsWith('Bearer ')) return challenge(res, 401);
+    let person;
+    try {
+      person = await personFromBearer(db, auth.slice(7).trim());
+    } catch (err) {
+      if (err.status === 403) return challenge(res, 403, 'insufficient_scope');
+      return challenge(res, 401, 'invalid_token');
+    }
+    return serve(req, res, person);
+  });
+  router.all('/', (_req, res) => res.status(405).set('Allow', 'POST').json({ error: 'Méthode non autorisée' }));
+
+  /* /mcp/<jeton> : lien personnel (secours, ou clients sans connexion OAuth) */
+  router.post('/:token', async (req, res) => {
+    const person = personForToken(db, req.params.token);
+    if (!person) return res.status(404).json({ error: 'Lien inconnu ou révoqué' });
+    return serve(req, res, person);
   });
 
   // Sans session : ni flux GET ni fermeture de session

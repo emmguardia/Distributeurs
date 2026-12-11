@@ -16,7 +16,7 @@ import { eventsRouter } from './routes/events.js';
 import { documentsRouter } from './routes/documents.js';
 import { comptaRouter } from './routes/compta.js';
 import { mcpTokensRouter } from './routes/mcpTokens.js';
-import { mcpRouter } from './mcp/server.js';
+import { mcpRouter, wellKnownRouter } from './mcp/server.js';
 import { seed } from './services/seed.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -47,6 +47,7 @@ export function createApp(db) {
 
   /* Connecteur Claude (MCP) : lien personnel /mcp/<jeton>, voir Réglages */
   app.use('/mcp', mcpRouter(db));
+  app.use('/.well-known', wellKnownRouter());
 
   /* Version construite du front (npm run build), servie par le backend. */
   const dist = resolve(here, '../dist');

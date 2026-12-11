@@ -283,3 +283,48 @@ test('connecteur MCP : lien personnel, outils, révocation', async () => {
   const after = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) });
   assert.equal(after.status, 404);
 });
+
+test('connecteur MCP : connexion Authentik (jeton JWT vérifié)', async () => {
+  const { createServer } = await import('node:http');
+  const { generateKeyPair, exportJWK, SignJWT } = await import('jose');
+  const { env } = await import('../config/env.js');
+  const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
+  const { StreamableHTTPClientTransport } = await import('@modelcontextprotocol/sdk/client/streamableHttp.js');
+
+  // Faux Authentik : découverte OIDC + clés publiques
+  const { publicKey, privateKey } = await generateKeyPair('RS256');
+  const jwk = { ...(await exportJWK(publicKey)), kid: 'k1', alg: 'RS256', use: 'sig' };
+  const idp = createServer((req, res) => {
+    res.setHeader('content-type', 'application/json');
+    if (req.url.endsWith('/.well-known/openid-configuration')) return res.end(JSON.stringify({ issuer: env.mcpOauth.issuer, jwks_uri: `${env.mcpOauth.issuer}jwks/` }));
+    if (req.url.endsWith('/jwks/')) return res.end(JSON.stringify({ keys: [jwk] }));
+    res.statusCode = 404; res.end('{}');
+  }).listen(0, '127.0.0.1');
+  await new Promise((r) => idp.once('listening', r));
+  env.mcpOauth.issuer = `http://127.0.0.1:${idp.address().port}/application/o/distributeurs-mcp/`;
+  env.mcpOauth.clientId = 'client-test';
+  const token = (claims, aud = 'client-test') => new SignJWT(claims).setProtectedHeader({ alg: 'RS256', kid: 'k1' })
+    .setIssuer(env.mcpOauth.issuer).setAudience(aud).setIssuedAt().setExpirationTime('5m').sign(privateKey);
+  const post = (auth) => fetch(`${base}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...(auth ? { authorization: `Bearer ${auth}` } : {}) }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) });
+
+  try {
+    const meta = await (await fetch(`${base}/.well-known/oauth-protected-resource/mcp`)).json();
+    assert.deepEqual(meta.authorization_servers, [env.mcpOauth.issuer]);
+    const anon = await post();
+    assert.equal(anon.status, 401);
+    assert.match(anon.headers.get('www-authenticate'), /resource_metadata=/);
+    assert.equal((await post(await token({ preferred_username: 'a.gressel' }, 'autre-client'))).status, 401);
+    assert.equal((await post(await token({ name: 'Jean Dupont', preferred_username: 'j.dupont' }))).status, 403);
+
+    const good = await token({ name: 'Alexandre Gressel', preferred_username: 'a.gressel', email: 'x@y.fr' });
+    const client = new Client({ name: 'test', version: '1.0.0' });
+    await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${good}` } } }));
+    const souci = await client.callTool({ name: 'signaler_souci', arguments: { machine: 'Boissons hall', titre: 'Monnayeur plein' } });
+    assert.match(souci.content[0].text, /au nom de Alexandre/);
+    await client.close();
+  } finally {
+    env.mcpOauth.issuer = null;
+    env.mcpOauth.clientId = null;
+    idp.close();
+  }
+});

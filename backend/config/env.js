@@ -50,4 +50,9 @@ export const env = {
   sessionDays: Math.max(1, Number(process.env.SESSION_DAYS || (requestedMode === 'oidc' ? 7 : 30))),
   serveFront: process.env.SERVE_FRONT === 'true',
   behindCloudflare: process.env.BEHIND_CLOUDFLARE === 'true',
+  // Connecteur Claude : application Authentik dédiée (client public, PKCE)
+  mcpOauth: {
+    issuer: process.env.MCP_OAUTH_ISSUER || null,
+    clientId: process.env.MCP_OAUTH_CLIENT_ID || null,
+  },
 };
