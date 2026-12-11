@@ -5,7 +5,7 @@ namespace: distributeurs
 host: distributeur.zenixweb.fr
 
 app:
-  image: ghcr.io/emmguardia/distributeurs@sha256:76ae095548e7eab2c8dc0a51d33005692fd616ae4ead1da69b72bd11ba8f558c
+  image: ghcr.io/emmguardia/distributeurs@sha256:7c8aea530e7c8d14e68b7ff500b47cbe58a2161c91ce971797188a5b1c8f1bc3
   imagePullPolicy: IfNotPresent
   port: 8080
   resources:
