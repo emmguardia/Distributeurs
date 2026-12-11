@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: distributeurs
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "distributeurs.labels" . | nindent 4 }}
+spec:
+  selector:
+    app: distributeurs
+  ports:
+    - port: 80
+      targetPort: {{ .Values.app.port }}

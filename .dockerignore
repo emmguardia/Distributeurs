@@ -1,0 +1,11 @@
+node_modules
+backend/node_modules
+dist
+backend/data
+backend/.env
+.env
+.git
+.claude
+*.db
+*.db-*
+k8s

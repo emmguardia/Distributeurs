@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: distributeurs
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "distributeurs.labels" . | nindent 4 }}
+    app: distributeurs
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  strategy:
+    type: Recreate   # SQLite : un seul pod à la fois
+  selector:
+    matchLabels:
+      app: distributeurs
+  template:
+    metadata:
+      labels:
+        app: distributeurs
+      annotations:
+        # Velero : base SQLite remise d'un bloc avant la copie du volume
+        pre.hook.backup.velero.io/container: distributeurs
+        pre.hook.backup.velero.io/command: '["node", "--disable-warning=ExperimentalWarning", "/srv/backend/scripts/checkpoint.js"]'
+        pre.hook.backup.velero.io/timeout: 30s
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        {{- toYaml .Values.nodeSelector | nindent 8 }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: distributeurs
+          image: {{ .Values.app.image }}
+          imagePullPolicy: {{ .Values.app.imagePullPolicy }}
+          ports:
+            - containerPort: {{ .Values.app.port }}
+          env:
+            - { name: APP_URL, value: "https://{{ .Values.host }}" }
+            - { name: BEHIND_CLOUDFLARE, value: "true" }
+            - { name: AUTH_MODE, value: oidc }
+            - { name: OIDC_ISSUER, value: {{ .Values.oidc.issuer | quote }} }
+            - { name: OIDC_ALLOWED_GROUPS, value: {{ .Values.oidc.allowedGroups | quote }} }
+            - { name: OIDC_CLIENT_ID, valueFrom: { secretKeyRef: { name: distributeurs-secrets, key: OIDC_CLIENT_ID } } }
+            - { name: OIDC_CLIENT_SECRET, valueFrom: { secretKeyRef: { name: distributeurs-secrets, key: OIDC_CLIENT_SECRET } } }
+            - { name: DISCORD_WEBHOOK_URL, valueFrom: { secretKeyRef: { name: distributeurs-secrets, key: DISCORD_WEBHOOK_URL, optional: true } } }
+          readinessProbe:
+            httpGet: { path: /api/health, port: {{ .Values.app.port }} }
+            periodSeconds: 15
+          livenessProbe:
+            httpGet: { path: /api/health, port: {{ .Values.app.port }} }
+            initialDelaySeconds: 30
+            periodSeconds: 60
+            failureThreshold: 5
+          resources:
+            {{- toYaml .Values.app.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: distributeurs-data
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

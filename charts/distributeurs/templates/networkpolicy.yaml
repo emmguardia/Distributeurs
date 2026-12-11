@@ -1,0 +1,23 @@
+# Seul Traefik peut joindre l'app
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: distributeurs-from-traefik-only
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "distributeurs.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app: distributeurs
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - port: {{ .Values.app.port }}

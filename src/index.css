@@ -1,0 +1,81 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    @apply bg-paper text-ink antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  h1 { @apply text-xl font-semibold tracking-tight md:text-2xl; }
+  h2 { @apply text-base font-semibold tracking-tight; }
+  input, select, textarea { font-size: 16px; } /* pas de zoom automatique sur iPhone */
+  :focus-visible { @apply outline-none ring-2 ring-brand-500 ring-offset-1 ring-offset-paper; }
+}
+
+@layer components {
+  .panel { @apply rounded-2xl border border-paper-3 bg-white; }
+  .panel-pad { @apply p-4 md:p-5; }
+  .label { @apply mb-1 block text-xs font-medium text-ink-3; }
+  .field {
+    @apply w-full rounded-xl border border-paper-3 bg-white px-3 py-2 text-[15px] text-ink
+           placeholder:text-ink-4 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100;
+  }
+  .field-sm { @apply rounded-md px-2 py-1.5 text-sm; }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium transition
+           disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary { @apply btn bg-brand-500 text-white hover:bg-brand-600 active:bg-brand-700; }
+  .btn-ghost { @apply btn border border-paper-3 bg-white text-ink-2 hover:bg-paper-2; }
+  .btn-danger { @apply btn border border-bad-50 bg-white text-bad-700 hover:bg-bad-50; }
+  .btn-icon { @apply inline-flex h-9 w-9 items-center justify-center rounded-xl border border-paper-3 bg-white text-ink-2 hover:bg-paper-2; }
+  .tabular { font-variant-numeric: tabular-nums; }
+  .chip { @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium; }
+  .chip-ok { @apply chip bg-brand-50 text-brand-700; }
+  .chip-warn { @apply chip bg-warn-50 text-warn-700; }
+  .chip-bad { @apply chip bg-bad-50 text-bad-700; }
+  .chip-mute { @apply chip bg-paper-2 text-ink-3; }
+  .table { @apply w-full text-sm; }
+  .table th { @apply border-b border-paper-3 px-3 py-2 text-left text-xs font-medium text-ink-3; }
+  .table td { @apply border-b border-paper-2 px-3 py-2 align-middle; }
+  .table tr:last-child td { @apply border-b-0; }
+  .num { @apply whitespace-nowrap text-right tabular; }
+}
+
+/* Sur téléphone et tablette (barre latérale comprise), un tableau devient une carte par ligne (titre de colonne dans data-label). */
+@media (max-width: 1279px) {
+  table.table-cards thead { display: none; }
+  table.table-cards, table.table-cards tbody { display: block; width: 100%; }
+  table.table-cards tr { display: flex; flex-direction: column; padding: 0.6rem 0.9rem; border-bottom: 1px solid #ecebe4; }
+  table.table-cards tr:last-child { border-bottom: 0; }
+  table.table-cards td {
+    display: grid; grid-template-columns: 8.5rem 1fr; gap: 0.5rem; align-items: center;
+    padding: 0.15rem 0 !important; border: 0 !important; text-align: left !important;
+  }
+  table.table-cards td[data-label]::before {
+    content: attr(data-label); font-size: 0.72rem; font-weight: 500; color: #6b7078;
+  }
+  table.table-cards td:not([data-label]) { grid-template-columns: 1fr; }
+  table.table-cards td > * { justify-self: start; }
+  table.table-cards td > input, table.table-cards td > .relative { justify-self: stretch; }
+}
+
+.recharts-tooltip-wrapper { outline: none; }
+
+/* Curseur de prix (Tarifs) : la partie remplie montre la marge entre le prix d'achat et le prix choisi. */
+.price-range { -webkit-appearance: none; appearance: none; height: 28px; background: transparent; cursor: pointer; }
+.price-range::-webkit-slider-runnable-track {
+  height: 8px; border-radius: 999px;
+  background: linear-gradient(to right, #1f7a66 0%, #6fb3a1 var(--pct), #ecebe4 var(--pct));
+}
+.price-range::-moz-range-track { height: 8px; border-radius: 999px; background: #ecebe4; }
+.price-range::-moz-range-progress { height: 8px; border-radius: 999px; background: linear-gradient(to right, #1f7a66, #6fb3a1); }
+.price-range::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; margin-top: -8px;
+  width: 24px; height: 24px; border-radius: 999px; background: #fff; border: 3px solid #1f7a66; box-shadow: 0 1px 4px rgba(0,0,0,.2);
+}
+.price-range::-moz-range-thumb { width: 18px; height: 18px; border-radius: 999px; background: #fff; border: 3px solid #1f7a66; }
+.price-range:focus-visible { outline: none; }
+.price-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px #cfe6df; }

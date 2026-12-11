@@ -1,0 +1,10 @@
+node_modules/
+dist/
+backend/data/
+.env
+backend/.env
+*.db
+*.db-*
+.image-tag
+# Captures d'écran Promocash (nom du titulaire de la carte, magasin) : gardées en local
+docs/promocash/

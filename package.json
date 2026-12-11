@@ -1,0 +1,31 @@
+{
+  "name": "distributeurs",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Distributeurs automatiques : simulation avant d'investir, machines, stock, remplissages et commandes.",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "setup": "npm install && npm --prefix backend install",
+    "dev": "concurrently -k -n api,web -c blue,green \"npm --prefix backend run dev\" \"vite\"",
+    "build": "vite build",
+    "start": "vite build && cross-env SERVE_FRONT=true PORT=5317 npm --prefix backend start",
+    "test": "npm --prefix backend test"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "recharts": "^3.3.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.7.0",
+    "autoprefixer": "^10.4.21",
+    "concurrently": "^9.2.1",
+    "cross-env": "^10.1.0",
+    "postcss": "^8.5.6",
+    "tailwindcss": "^3.4.18",
+    "vite": "^7.1.12"
+  }
+}

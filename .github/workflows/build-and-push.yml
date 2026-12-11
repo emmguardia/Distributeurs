@@ -1,0 +1,133 @@
+# Build and push : main → tests → image GHCR (scannée par Trivy) → digest épinglé dans le chart → ArgoCD synchronise.
+# Une seule image : le backend Node sert aussi le front construit.
+# Actions épinglées par SHA (tag en commentaire), comme sur les autres sites.
+
+name: Build and push to GHCR
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE: distributeurs
+  TRIVY_IMAGE: aquasec/trivy:0.73.0
+  NODE_VERSION: '22'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-and-push-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
+        working-directory: backend
+      # Seules les dépendances livrées en production bloquent (pas les outils de build)
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm audit --omit=dev --audit-level=high
+        working-directory: backend
+      - run: npm test
+        working-directory: backend
+      - run: npm run build
+
+  build-and-push:
+    name: Build and push
+    needs: [test]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Version
+        id: tag
+        run: |
+          set -euo pipefail
+          CONTENT=$(tr -d '\r\n ' < version.txt)
+          IFS=. read -r MAJOR MINOR PATCH <<< "$CONTENT"
+          for n in "$MAJOR" "$MINOR" "$PATCH"; do [[ "$n" =~ ^[0-9]+$ ]] || { echo "::error::version.txt invalide : $CONTENT"; exit 1; }; done
+          PATCH=$((PATCH + 1))
+          NEW="${MAJOR}.${MINOR}.${PATCH}"
+          echo "$NEW" > version.txt
+          echo "tag=v$NEW" >> "$GITHUB_OUTPUT"
+
+      - name: Connexion à GHCR
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4
+
+      # Une seule construction : l'image scannée est exactement celle poussée
+      - name: Build (local)
+        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7
+        with:
+          context: .
+          load: true
+          push: false
+          tags: ${{ env.IMAGE }}:candidate
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          pull: true
+
+      - name: Trivy
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            ${{ env.TRIVY_IMAGE }} image --exit-code 1 --severity CRITICAL,HIGH \
+            --ignore-unfixed --format table ${{ env.IMAGE }}:candidate
+
+      - name: Push
+        id: push
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          TARGET="${REGISTRY}/${OWNER}/${IMAGE}:${TAG}"
+          docker tag "${IMAGE}:candidate" "$TARGET"
+          docker push "$TARGET"
+          DIGEST=$(docker buildx imagetools inspect "$TARGET" --format '{{.Manifest.Digest}}')
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::digest introuvable"; exit 1; }
+          echo "ref=${REGISTRY}/${OWNER}/${IMAGE}@${DIGEST}" >> "$GITHUB_OUTPUT"
+
+      - name: Épingler le digest dans le chart
+        env:
+          REF: ${{ steps.push.outputs.ref }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          VALUES=charts/distributeurs/values.yaml
+          grep -qE '^  image: ghcr\.io/' "$VALUES" || { echo "::error::ligne image introuvable"; exit 1; }
+          sed -i -E "s|^  image: ghcr\.io/.*|  image: ${REF}|" "$VALUES"
+          grep -qF "image: ${REF}" "$VALUES" || { echo "::error::remplacement raté"; exit 1; }
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add version.txt "$VALUES"
+          git commit -m "chore(helm): image ${TAG} épinglée par digest [skip ci]"
+          git push
