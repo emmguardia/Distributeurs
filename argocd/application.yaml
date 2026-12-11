@@ -1,0 +1,23 @@
+# Application ArgoCD (cluster PRO) — appliquée à la main : kubectl apply -f argocd/application.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: distributeurs
+  namespace: argocd
+spec:
+  project: siteweb
+  source:
+    repoURL: https://github.com/emmguardia/Distributeurs.git
+    targetRevision: HEAD
+    path: charts/distributeurs
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: distributeurs
+  syncPolicy:
+    automated:
+      enabled: true
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
